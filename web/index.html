@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<link rel="stylesheet" href="styles.css" />
+		<title>Factorium</title>
+	</head>
+
+	<body>
+		<h1 id="game-title">Factorium</h1>
+
+		<div id="action-queue-status">Idle (0 queued)</div>
+
+		<section id="natural-resources" class="item-category">
+			<h3 class="item-category">Natural Resources</h3>
+			<div id="natural-resources-list" class="item-row-list"></div>
+		</section>
+
+		<section id="ores" class="item-category">
+			<h3 class="item-category">Ores</h3>
+			<div id="ores-list" class="item-row-list"></div>
+		</section>
+
+		<template id="natural-resource-row-template">
+			<div class="item-row">
+				<div class="name-and-quantity">
+					<div class="item-name"></div>
+					<div class="quantity" data-item-id="">...</div>
+				</div>
+
+				<button class="natural-action" data-natural-resource-id=""></button>
+			</div>
+		</template>
+
+		<template id="item-row-template">
+			<div class="item-row">
+				<div class="name-and-quantity">
+					<div class="item-name"></div>
+					<div class="quantity" data-item-id="">...</div>
+				</div>
+
+				<button class="craft" data-craft-item-id=""></button>
+
+				<div class="name-and-quantity">
+					Burner Miners
+
+					<div class="quantity-with-buttons">
+						<button class="remove-burner-miner" data-remove-miner-ore-id="">-</button>
+						<div class="quantity burner-miner-quantity" data-miner-count-ore-id="">...</div>
+						<button class="add-burner-miner" data-add-miner-ore-id="">+</button>
+					</div>
+
+					<div class="burner-miner-fuel" data-miner-fuel-ore-id="">0/0 coal</div>
+					<button class="feed" data-feed-ore-id="">Feed</button>
+				</div>
+			</div>
+		</template>
+
+		<script type="module">
+			import init, { GameEngine } from "../crates/web/pkg/factorium_web.js";
+
+			await init();
+			const engine = new GameEngine();
+
+			const queueStatusEl = document.getElementById("action-queue-status");
+
+			const initialNaturalResources = [
+				{ id: "trees", name: "Trees", actionLabel: "Clear" },
+				{ id: "dead-trees", name: "Dead Trees", actionLabel: "Clear" },
+				{ id: "big-rocks", name: "Big Rocks", actionLabel: "Clear" },
+				{ id: "huge-rocks", name: "Huge Rocks", actionLabel: "Clear" },
+				{ id: "big-sandy-rocks", name: "Big Sandy Rocks", actionLabel: "Clear" },
+				{ id: "water", name: "Water", actionLabel: "Fill" },
+			];
+
+			const initialOres = [
+				{ id: "coal", name: "Coal", actionLabel: "Mine" },
+				{ id: "stone", name: "Stone", actionLabel: "Mine" },
+				{ id: "iron-ore", name: "Iron Ore", actionLabel: "Mine" },
+				{ id: "copper-ore", name: "Copper Ore", actionLabel: "Mine" },
+			];
+
+			const naturalListContainer = document.getElementById("natural-resources-list");
+			const naturalRowTemplate = document.getElementById("natural-resource-row-template");
+
+			const oresListContainer = document.getElementById("ores-list");
+			const rowTemplate = document.getElementById("item-row-template");
+
+			function renderNaturalResources(resources, container) {
+				container.innerHTML = "";
+
+				for (const res of resources) {
+					const fragment = naturalRowTemplate.content.cloneNode(true);
+					const row = fragment.querySelector(".item-row");
+					const nameEl = fragment.querySelector(".item-name");
+					const qtyEl = fragment.querySelector(".quantity[data-item-id]");
+					const actionBtn = fragment.querySelector("button.natural-action");
+
+					row.id = res.id;
+					nameEl.textContent = res.name;
+
+					qtyEl.id = `${res.id}-quantity`;
+					qtyEl.dataset.itemId = res.id;
+
+					actionBtn.textContent = res.actionLabel;
+					actionBtn.dataset.naturalResourceId = res.id;
+
+					container.appendChild(fragment);
+				}
+			}
+
+			function renderItemRows(items, container) {
+				container.innerHTML = "";
+
+				for (const item of items) {
+					const fragment = rowTemplate.content.cloneNode(true);
+					const row = fragment.querySelector(".item-row");
+					const nameEl = fragment.querySelector(".item-name");
+					const qtyEl = fragment.querySelector(".quantity[data-item-id]");
+					const craftBtn = fragment.querySelector("button.craft");
+					const removeBtn = fragment.querySelector("button.remove-burner-miner");
+					const minerQtyEl = fragment.querySelector(".burner-miner-quantity");
+					const addBtn = fragment.querySelector("button.add-burner-miner");
+					const fuelEl = fragment.querySelector(".burner-miner-fuel");
+					const feedBtn = fragment.querySelector("button.feed");
+
+					row.id = item.id;
+					nameEl.textContent = item.name;
+
+					qtyEl.id = `${item.id}-quantity`;
+					qtyEl.dataset.itemId = item.id;
+
+					craftBtn.textContent = item.actionLabel ?? "Craft";
+					craftBtn.dataset.craftItemId = item.id;
+
+					removeBtn.dataset.removeMinerOreId = item.id;
+					minerQtyEl.id = `${item.id}-burner-miners-quantity`;
+					minerQtyEl.dataset.minerCountOreId = item.id;
+					addBtn.dataset.addMinerOreId = item.id;
+
+					fuelEl.id = `${item.id}-burner-miners-fuel`;
+					fuelEl.dataset.minerFuelOreId = item.id;
+
+					feedBtn.id = `feed-${item.id}-burner-miners`;
+					feedBtn.dataset.feedOreId = item.id;
+
+					container.appendChild(fragment);
+				}
+			}
+
+			renderNaturalResources(initialNaturalResources, naturalListContainer);
+			renderItemRows(initialOres, oresListContainer);
+
+			let quantityEls = Array.from(document.querySelectorAll("[data-item-id]"));
+			let minerCountEls = Array.from(document.querySelectorAll("[data-miner-count-ore-id]"));
+			let minerFuelEls = Array.from(document.querySelectorAll("[data-miner-fuel-ore-id]"));
+
+			function refreshBindings() {
+				quantityEls = Array.from(document.querySelectorAll("[data-item-id]"));
+				minerCountEls = Array.from(document.querySelectorAll("[data-miner-count-ore-id]"));
+				minerFuelEls = Array.from(document.querySelectorAll("[data-miner-fuel-ore-id]"));
+			}
+
+			function updateQuantities() {
+				for (const el of quantityEls) {
+					const itemId = el.dataset.itemId;
+					if (!itemId) continue;
+					el.textContent = engine.item_quantity_text(itemId);
+				}
+			}
+
+			function updateBurnerMiners() {
+				for (const el of minerCountEls) {
+					const oreId = el.dataset.minerCountOreId;
+					if (!oreId) continue;
+					el.textContent = String(engine.burner_miner_count(oreId));
+				}
+				for (const el of minerFuelEls) {
+					const oreId = el.dataset.minerFuelOreId;
+					if (!oreId) continue;
+					el.textContent = engine.burner_miner_fuel_text(oreId);
+				}
+			}
+
+			naturalListContainer.addEventListener("click", (event) => {
+				const btn = event.target.closest("[data-natural-resource-id]");
+				if (btn) {
+					const resourceId = btn.dataset.naturalResourceId;
+					if (resourceId) {
+						engine.trigger_natural_resource(resourceId);
+					}
+				}
+			});
+
+			oresListContainer.addEventListener("click", (event) => {
+				const craftBtn = event.target.closest("[data-craft-item-id]");
+				if (craftBtn) {
+					const itemId = craftBtn.dataset.craftItemId;
+					if (itemId) {
+						engine.mine_item(itemId);
+					}
+					return;
+				}
+
+				const addBtn = event.target.closest("[data-add-miner-ore-id]");
+				if (addBtn) {
+					const oreId = addBtn.dataset.addMinerOreId;
+					if (oreId) {
+						engine.add_burner_miner(oreId);
+						updateBurnerMiners();
+					}
+					return;
+				}
+
+				const removeBtn = event.target.closest("[data-remove-miner-ore-id]");
+				if (removeBtn) {
+					const oreId = removeBtn.dataset.removeMinerOreId;
+					if (oreId) {
+						engine.remove_burner_miner(oreId);
+						updateBurnerMiners();
+					}
+					return;
+				}
+
+				const feedBtn = event.target.closest("[data-feed-ore-id]");
+				if (feedBtn) {
+					const oreId = feedBtn.dataset.feedOreId;
+					if (oreId) {
+						engine.feed_burner_miners(oreId);
+						updateQuantities();
+						updateBurnerMiners();
+					}
+				}
+			});
+
+			updateQuantities();
+			updateBurnerMiners();
+
+			let last = performance.now();
+			function loop(now) {
+				const dt = (now - last) / 1000;
+				last = now;
+
+				engine.step(dt);
+				updateQuantities();
+				updateBurnerMiners();
+				if (queueStatusEl) {
+					queueStatusEl.textContent = engine.active_action_status();
+				}
+
+				requestAnimationFrame(loop);
+			}
+
+			requestAnimationFrame(loop);
+		</script>
+	</body>
+</html>

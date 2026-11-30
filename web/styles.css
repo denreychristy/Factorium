@@ -1,0 +1,99 @@
+/* Factorium - crates/web/styles.css
+
+/* ============================================================================================== */
+
+body {
+	/* Flex Box */
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+
+	margin: 10px;
+
+	/* Colors */
+	background-color: rgb(15, 15, 15);
+	color: rgb(255, 255, 255);
+}
+
+section.item-category {
+	/* Flex Box */
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+
+	/* Size, Shape, Spacing */
+	width: 100%;
+}
+
+h3.item-category {
+	/* Flex Box */
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+
+	/* Borders */
+	border: 5px;
+	border-color: rgb(127, 127, 127);
+	border-radius: 10px;
+	border-style: groove;
+
+	/* Size, Shape, Spacing */
+	width: fit-content;
+	max-width: 100%;
+	height: 30px;
+	margin: 10px;
+	padding: 10px;
+}
+
+div.item-row-list {
+	width: 100%;
+}
+
+div.item-row {
+	/* Flex Box */
+	display: flex;
+	flex-direction: row;
+	justify-content: space-between;
+
+	/* Borders */
+	border: 5px;
+	border-color: rgb(127, 127, 127);
+	border-radius: 10px;
+	border-style: groove;
+
+	/* Size, Shape, Spacing */
+	width: calc(100% - 50px); /* 2 margin, 2 border-width, 2 body.padding */
+	margin: 10px;
+	padding: 10px;
+}
+
+div.name-and-quantity {
+	/* Flex Box */
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+
+	/* Size, Shape, Spacing */
+	width: 30%;
+}
+
+div.item-name {
+	font-weight: bold;
+}
+
+button.craft {
+	align-self: center;
+
+	border-radius: 50%;
+
+	width: 50px;
+	height: 50px;
+}
+
+div.quantity-with-buttons {
+	/* Flex Box */
+	display: flex;
+	flex-direction: row;
+	justify-content: center;
+}

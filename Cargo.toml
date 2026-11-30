@@ -1,0 +1,11 @@
+[workspace]
+resolver = "2"
+members = [
+	"crates/sim",
+	"crates/web",
+]
+
+[profile.release]
+opt-level = "z"     # Smaller Wasm & native binaries
+lto = true
+codegen-units = 1
