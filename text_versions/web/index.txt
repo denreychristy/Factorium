@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<link rel="stylesheet" href="styles.css" />
+		<title>Factorium</title>
+	</head>
+
+	<body>
+		<h1 id="game-title">Factorium</h1>
+
+		<p>
+			Inspired by <a href="https://www.factorio.com/" target="_blank">Factorio</a>, if you like this game, please consider supporting the original game and its developers. Factorium is a hobby project and is not affiliated with Factorio or its developers.
+		</p>
+
+		<div id="hud-bar">
+			<div id="action-queue-status">Idle (0 queued)</div>
+			<div id="time-of-day-status">Day (0%)</div>
+		</div>
+
+		<script type="module">
+			import init, { GameEngine } from "../crates/web/pkg/factorium_web.js";
+			import { mountCategorySections } from "./js/sections.js";
+			import { createUiController } from "./js/hud.js";
+
+			await init();
+			const engine = new GameEngine();
+			const listsById = mountCategorySections();
+			const ui = createUiController(engine, listsById);
+
+			ui.refreshAll();
+
+			let last = performance.now();
+			function loop(now) {
+				const dt = (now - last) / 1000;
+				last = now;
+
+				try {
+					engine.step(dt);
+					ui.tick();
+				} catch (err) {
+					console.error("Simulation loop error:", err);
+				}
+
+				requestAnimationFrame(loop);
+			}
+
+			requestAnimationFrame(loop);
+		</script>
+	</body>
+</html>

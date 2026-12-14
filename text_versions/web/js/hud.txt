@@ -1,0 +1,480 @@
+import { decorateLoaderLabels, setLabeledContent } from "./icons.js";
+import {
+	buildCatalogItemRow,
+	buildChestRow,
+	buildMiningRow,
+	buildNaturalResourceRow,
+	buildRadarRow,
+	buildSmeltingRow,
+} from "./templates.js";
+import {
+	NATURAL_RESOURCE_IDS,
+	updateButtonVisibility,
+	updateRowVisibility,
+} from "./visibility.js";
+
+const DEDICATED_ITEM_IDS = new Set([
+	"coal",
+	"stone",
+	"iron-ore",
+	"copper-ore",
+	"stone-brick",
+	"iron-plate",
+	"copper-plate",
+	"steel-plate",
+	"burner-mining-drill",
+	"stone-furnace",
+	"wooden-chest",
+	"iron-chest",
+	"steel-chest",
+	"lab",
+	"automation-science-pack",
+]);
+
+const EXCLUDED_CATALOG_ITEM_IDS = new Set([
+	"wood",
+	"water",
+]);
+
+const INITIAL_NATURAL_RESOURCES = [
+	{ id: "building-space", name: "Building Space", tiles: 1, actionLabel: null, iconId: null },
+	{ id: "trees", name: "Trees", tiles: 4, actionLabel: "Clear", iconId: "trees" },
+	{ id: "dead-trees", name: "Dead Trees", tiles: 10, actionLabel: "Clear", iconId: "dead-trees" },
+	{ id: "big-rocks", name: "Big Rocks", tiles: 9, actionLabel: "Clear", iconId: "big-rocks" },
+	{ id: "huge-rocks", name: "Huge Rocks", tiles: 25, actionLabel: "Clear", iconId: "huge-rocks" },
+	{ id: "big-sandy-rocks", name: "Big Sandy Rocks", tiles: 16, actionLabel: "Clear", iconId: "big-sandy-rocks" },
+	{ id: "water", name: "Water", tiles: 1, actionLabel: "Fill", iconId: "water" },
+];
+
+const INITIAL_MINING = [
+	{ id: "coal", name: "Coal", actionLabel: "Mine" },
+	{ id: "stone", name: "Stone", actionLabel: "Mine" },
+	{ id: "iron-ore", name: "Iron Ore", actionLabel: "Mine" },
+	{ id: "copper-ore", name: "Copper Ore", actionLabel: "Mine" },
+	{ id: "burner-mining-drill", name: "Burner Mining Drill", actionLabel: "Craft" },
+];
+
+const INITIAL_SMELTING = [
+	{ id: "stone-brick", name: "Stone Brick" },
+	{ id: "iron-plate", name: "Iron Plate" },
+	{ id: "copper-plate", name: "Copper Plate" },
+	{ id: "steel-plate", name: "Steel Plate" },
+	{ id: "stone-furnace", name: "Stone Furnace", hasCraft: true },
+];
+
+const CHEST_DEFS = [
+	{ id: "wooden-chest", name: "Wooden Chest" },
+	{ id: "iron-chest", name: "Iron Chest" },
+	{ id: "steel-chest", name: "Steel Chest" },
+];
+
+const INITIAL_RESEARCH = [
+	{ id: "lab", name: "Lab", has_recipe: true },
+	{ id: "automation-science-pack", name: "Red Science", has_recipe: true },
+];
+
+function lerpColor(rgbA, rgbB, t) {
+	const clamped = Math.max(0, Math.min(1, t));
+	const r = Math.round(rgbA[0] + (rgbB[0] - rgbA[0]) * clamped);
+	const g = Math.round(rgbA[1] + (rgbB[1] - rgbA[1]) * clamped);
+	const b = Math.round(rgbA[2] + (rgbB[2] - rgbA[2]) * clamped);
+	return `rgb(${r}, ${g}, ${b})`;
+}
+
+export function createUiController(engine, listsById) {
+	const queueStatusEl = document.getElementById("action-queue-status");
+	const timeStatusEl = document.getElementById("time-of-day-status");
+
+	function callEngine(methodName, ...args) {
+		const fn = engine[methodName];
+		if (typeof fn === "function") {
+			return fn.apply(engine, args);
+		}
+		return undefined;
+	}
+
+	const catalogContainers = {
+		Logistics: listsById["logistics-list"],
+		Production: listsById["production-list"],
+		"Intermediate product": listsById["intermediate-products-list"],
+		Combat: listsById["combat-list"],
+		Research: listsById["research-list"],
+	};
+
+	function renderAllRows() {
+		const naturalList = listsById["natural-resources-list"];
+		naturalList.innerHTML = "";
+		for (const res of INITIAL_NATURAL_RESOURCES) {
+			naturalList.appendChild(buildNaturalResourceRow(res, setLabeledContent));
+		}
+
+		const miningList = listsById["mining-list"];
+		miningList.innerHTML = "";
+		for (const item of INITIAL_MINING) {
+			miningList.appendChild(buildMiningRow(item, setLabeledContent, decorateLoaderLabels));
+		}
+
+		const smeltingList = listsById["smelting-list"];
+		smeltingList.innerHTML = "";
+		for (const item of INITIAL_SMELTING) {
+			smeltingList.appendChild(buildSmeltingRow(item, setLabeledContent, decorateLoaderLabels));
+		}
+
+		for (const container of Object.values(catalogContainers)) {
+			if (container) container.innerHTML = "";
+		}
+
+		if (catalogContainers.Logistics) {
+			for (const chest of CHEST_DEFS) {
+				catalogContainers.Logistics.appendChild(buildChestRow(chest, setLabeledContent));
+			}
+		}
+
+		if (catalogContainers.Production) {
+			catalogContainers.Production.appendChild(buildRadarRow(setLabeledContent));
+		}
+
+		if (catalogContainers.Research) {
+			for (const item of INITIAL_RESEARCH) {
+				catalogContainers.Research.appendChild(buildCatalogItemRow(item, setLabeledContent));
+			}
+		}
+
+		if (typeof engine.catalog_items_json === "function") {
+			const rawCatalog = JSON.parse(engine.catalog_items_json());
+			rawCatalog.sort((a, b) => a.name.localeCompare(b.name));
+
+			for (const entry of rawCatalog) {
+				if (DEDICATED_ITEM_IDS.has(entry.id) || EXCLUDED_CATALOG_ITEM_IDS.has(entry.id)) {
+					continue;
+				}
+
+				let targetContainer = null;
+				if (entry.category === "Logistics") {
+					targetContainer = catalogContainers.Logistics;
+				} else if (entry.category === "Combat") {
+					targetContainer = catalogContainers.Combat;
+				} else if (entry.category === "Intermediate product") {
+					targetContainer = catalogContainers["Intermediate product"];
+				} else if (entry.item_type === "Machinery" || entry.category === "Production") {
+					targetContainer = catalogContainers.Production;
+				}
+
+				if (!targetContainer) continue;
+				targetContainer.appendChild(buildCatalogItemRow(entry, setLabeledContent));
+			}
+		}
+	}
+
+	renderAllRows();
+
+	const bindings = {
+		quantityEls: Array.from(document.querySelectorAll("[data-item-id]")),
+		minerCountEls: Array.from(document.querySelectorAll("[data-miner-count-ore-id]")),
+		minerFuelEls: Array.from(document.querySelectorAll("[data-miner-fuel-ore-id]")),
+		furnaceCountEls: Array.from(document.querySelectorAll("[data-furnace-count-product-id]")),
+		furnaceFuelEls: Array.from(document.querySelectorAll("[data-furnace-fuel-product-id]")),
+		feedAutomationEls: Array.from(document.querySelectorAll("[data-feed-automation-row-id]")),
+		chestPlacedEls: Array.from(document.querySelectorAll("[data-chest-placed-id]")),
+		rowChestCountEls: Array.from(document.querySelectorAll("[data-row-chest-count]")),
+		placedRadarsEl: document.getElementById("placed-radars-quantity"),
+		radarStatusEl: document.getElementById("radar-scan-status"),
+	};
+
+	function updateQuantities() {
+		for (const el of bindings.quantityEls) {
+			const itemId = el.dataset.itemId;
+			if (!itemId) continue;
+			if (itemId === "building-space") {
+				el.textContent = String(callEngine("building_space") ?? 0);
+			} else if (NATURAL_RESOURCE_IDS.has(itemId)) {
+				el.textContent = String(callEngine("item_quantity_text", itemId) ?? "0");
+			} else {
+				const qtyText = callEngine("item_quantity_text", itemId) ?? "0";
+				const cap = callEngine("item_capacity", itemId);
+				el.textContent = cap !== undefined ? `${qtyText} / ${cap}` : String(qtyText);
+			}
+		}
+		updateRowVisibility(callEngine);
+	}
+
+	function updateMachinesAndRadars() {
+		for (const el of bindings.minerCountEls) {
+			const oreId = el.dataset.minerCountOreId;
+			if (oreId) el.textContent = String(callEngine("burner_miner_count", oreId) ?? 0);
+		}
+		for (const el of bindings.minerFuelEls) {
+			const oreId = el.dataset.minerFuelOreId;
+			if (oreId) el.textContent = String(callEngine("burner_miner_fuel_text", oreId) ?? "0/0 coal");
+		}
+		for (const el of bindings.furnaceCountEls) {
+			const productId = el.dataset.furnaceCountProductId;
+			if (productId) el.textContent = String(callEngine("stone_furnace_count", productId) ?? 0);
+		}
+		for (const el of bindings.furnaceFuelEls) {
+			const productId = el.dataset.furnaceFuelProductId;
+			if (productId) {
+				el.textContent = String(
+					callEngine("stone_furnace_fuel_text", productId) ?? "0/0 coal | 0/0 input"
+				);
+			}
+		}
+		for (const box of bindings.feedAutomationEls) {
+			const rowId = box.dataset.feedAutomationRowId;
+			if (!rowId) continue;
+			for (const countEl of box.querySelectorAll("[data-loader-count-id]")) {
+				const loaderId = countEl.dataset.loaderCountId;
+				if (loaderId) {
+					countEl.textContent = String(callEngine("feed_logistics_count", rowId, loaderId) ?? 0);
+				}
+			}
+		}
+		for (const el of bindings.chestPlacedEls) {
+			const chestId = el.dataset.chestPlacedId;
+			if (chestId) el.textContent = String(callEngine("chest_count", chestId) ?? 0);
+		}
+		for (const el of bindings.rowChestCountEls) {
+			const targetItemId = el.dataset.targetItemId;
+			const chestId = el.dataset.chestId;
+			if (targetItemId && chestId) {
+				el.textContent = String(callEngine("item_row_chest_count", targetItemId, chestId) ?? 0);
+			}
+		}
+		if (bindings.placedRadarsEl) {
+			bindings.placedRadarsEl.textContent = String(callEngine("radar_count") ?? 0);
+		}
+		if (bindings.radarStatusEl) {
+			bindings.radarStatusEl.textContent = String(callEngine("radar_status_text") ?? "Idle");
+		}
+		updateButtonVisibility(engine, callEngine, bindings);
+		updateRowVisibility(callEngine);
+	}
+
+	function updateSkyBackground(tod) {
+		const DAY_SKY = [135, 206, 235];
+		const DUSK_GOLD = [244, 162, 97];
+		const TWILIGHT = [61, 52, 139];
+		const NIGHT_SKY = [11, 19, 43];
+		const DAWN_ROSE = [242, 132, 130];
+
+		let bgColor;
+		let phaseLabel;
+		let isDark = false;
+
+		if (tod >= 0.25 && tod < 0.45) {
+			const u = (tod - 0.25) / 0.2;
+			phaseLabel = "Sunset";
+			if (u < 0.45) bgColor = lerpColor(DAY_SKY, DUSK_GOLD, u / 0.45);
+			else if (u < 0.8) {
+				bgColor = lerpColor(DUSK_GOLD, TWILIGHT, (u - 0.45) / 0.35);
+				isDark = true;
+			} else {
+				bgColor = lerpColor(TWILIGHT, NIGHT_SKY, (u - 0.8) / 0.2);
+				isDark = true;
+			}
+		} else if (tod >= 0.45 && tod < 0.55) {
+			phaseLabel = "Night";
+			bgColor = lerpColor(NIGHT_SKY, NIGHT_SKY, 0);
+			isDark = true;
+		} else if (tod >= 0.55 && tod < 0.75) {
+			const u = (tod - 0.55) / 0.2;
+			phaseLabel = "Sunrise";
+			if (u < 0.35) {
+				bgColor = lerpColor(NIGHT_SKY, TWILIGHT, u / 0.35);
+				isDark = true;
+			} else if (u < 0.7) bgColor = lerpColor(TWILIGHT, DAWN_ROSE, (u - 0.35) / 0.35);
+			else bgColor = lerpColor(DAWN_ROSE, DAY_SKY, (u - 0.7) / 0.3);
+		} else {
+			phaseLabel = "Day";
+			bgColor = lerpColor(DAY_SKY, DAY_SKY, 0);
+		}
+
+		document.body.style.backgroundColor = bgColor;
+		document.body.style.color = isDark ? "#f1f5f9" : "#0f172a";
+		if (timeStatusEl) {
+			timeStatusEl.textContent = `${phaseLabel} (${(tod * 100).toFixed(0)}%)`;
+		}
+	}
+
+	function handleFeedAutomationClick(event) {
+		const loaderBtn = event.target.closest("[data-feed-loader-action]");
+		if (!loaderBtn) return false;
+
+		const rowId = loaderBtn.closest("[data-feed-automation-row-id]")?.dataset.feedAutomationRowId;
+		const loaderId = loaderBtn.dataset.loaderId;
+		const action = loaderBtn.dataset.feedLoaderAction;
+
+		if (rowId && loaderId) {
+			if (action === "add") callEngine("add_feed_logistics", rowId, loaderId);
+			if (action === "remove") callEngine("remove_feed_logistics", rowId, loaderId);
+			updateQuantities();
+			updateMachinesAndRadars();
+		}
+		return true;
+	}
+
+	function handleRowChestClick(event) {
+		const chestBtn = event.target.closest("[data-row-chest-action]");
+		if (!chestBtn) return false;
+
+		const targetItemId = chestBtn.dataset.targetItemId;
+		const chestId = chestBtn.dataset.chestId;
+		const action = chestBtn.dataset.rowChestAction;
+
+		if (targetItemId && chestId) {
+			if (action === "add") callEngine("place_item_chest", targetItemId, chestId);
+			if (action === "remove") callEngine("remove_item_chest", targetItemId, chestId);
+			updateQuantities();
+			updateMachinesAndRadars();
+		}
+		return true;
+	}
+
+	function wireEvents() {
+		listsById["natural-resources-list"].addEventListener("click", (event) => {
+			if (handleRowChestClick(event)) return;
+
+			const resBtn = event.target.closest("[data-natural-resource-id]");
+			if (resBtn) {
+				const resourceId = resBtn.dataset.naturalResourceId;
+				if (resourceId) callEngine("trigger_natural_resource", resourceId);
+				updateQuantities();
+				updateButtonVisibility(engine, callEngine, bindings);
+			}
+		});
+
+		listsById["mining-list"].addEventListener("click", (event) => {
+			if (handleFeedAutomationClick(event)) return;
+			if (handleRowChestClick(event)) return;
+
+			const craftBtn = event.target.closest("[data-craft-item-id]");
+			if (craftBtn) {
+				callEngine("craft_item", craftBtn.dataset.craftItemId);
+				updateQuantities();
+				updateButtonVisibility(engine, callEngine, bindings);
+				return;
+			}
+
+			const mineBtn = event.target.closest("[data-mine-item-id]");
+			if (mineBtn) {
+				callEngine("mine_item", mineBtn.dataset.mineItemId);
+				updateQuantities();
+				updateButtonVisibility(engine, callEngine, bindings);
+				return;
+			}
+
+			const addBtn = event.target.closest("[data-add-miner-ore-id]");
+			if (addBtn) {
+				callEngine("add_burner_miner", addBtn.dataset.addMinerOreId);
+				updateQuantities();
+				updateMachinesAndRadars();
+				return;
+			}
+
+			const removeBtn = event.target.closest("[data-remove-miner-ore-id]");
+			if (removeBtn) {
+				callEngine("remove_burner_miner", removeBtn.dataset.removeMinerOreId);
+				updateQuantities();
+				updateMachinesAndRadars();
+				return;
+			}
+
+			const feedBtn = event.target.closest("[data-feed-ore-id]");
+			if (feedBtn) {
+				callEngine("feed_burner_miners", feedBtn.dataset.feedOreId);
+				updateQuantities();
+				updateMachinesAndRadars();
+			}
+		});
+
+		listsById["smelting-list"].addEventListener("click", (event) => {
+			if (handleFeedAutomationClick(event)) return;
+			if (handleRowChestClick(event)) return;
+
+			const craftBtn = event.target.closest("[data-craft-item-id]");
+			if (craftBtn) {
+				callEngine("craft_item", craftBtn.dataset.craftItemId);
+				updateQuantities();
+				updateButtonVisibility(engine, callEngine, bindings);
+				return;
+			}
+
+			const addBtn = event.target.closest("[data-add-furnace-product-id]");
+			if (addBtn) {
+				callEngine("add_stone_furnace", addBtn.dataset.addFurnaceProductId);
+				updateQuantities();
+				updateMachinesAndRadars();
+				return;
+			}
+
+			const removeBtn = event.target.closest("[data-remove-furnace-product-id]");
+			if (removeBtn) {
+				callEngine("remove_stone_furnace", removeBtn.dataset.removeFurnaceProductId);
+				updateQuantities();
+				updateMachinesAndRadars();
+				return;
+			}
+
+			const feedBtn = event.target.closest("[data-feed-furnace-product-id]");
+			if (feedBtn) {
+				callEngine("feed_stone_furnaces", feedBtn.dataset.feedFurnaceProductId);
+				updateQuantities();
+				updateMachinesAndRadars();
+			}
+		});
+
+		for (const container of Object.values(catalogContainers)) {
+			if (!container) continue;
+			container.addEventListener("click", (event) => {
+				if (handleRowChestClick(event)) return;
+
+				const radarBtn = event.target.closest("[data-radar-action]");
+				if (radarBtn) {
+					const action = radarBtn.dataset.radarAction;
+					if (action === "add") callEngine("place_radar");
+					if (action === "remove") callEngine("remove_radar");
+					updateQuantities();
+					updateMachinesAndRadars();
+					return;
+				}
+
+				const chestBtn = event.target.closest("[data-chest-action]");
+				if (chestBtn) {
+					const chestId = chestBtn.closest("[data-chest-row-id]")?.dataset.chestRowId;
+					const action = chestBtn.dataset.chestAction;
+					if (chestId) {
+						if (action === "add") callEngine("place_chest", chestId);
+						if (action === "remove") callEngine("remove_chest", chestId);
+						updateQuantities();
+						updateMachinesAndRadars();
+					}
+					return;
+				}
+
+				const craftBtn = event.target.closest("[data-craft-item-id]");
+				if (craftBtn) {
+					callEngine("craft_item", craftBtn.dataset.craftItemId);
+					updateQuantities();
+					updateButtonVisibility(engine, callEngine, bindings);
+				}
+			});
+		}
+	}
+
+	wireEvents();
+
+	function refreshAll() {
+		updateQuantities();
+		updateMachinesAndRadars();
+		updateButtonVisibility(engine, callEngine, bindings);
+		updateSkyBackground(callEngine("time_of_day") ?? 0);
+		if (queueStatusEl && typeof engine.active_action_status === "function") {
+			queueStatusEl.textContent = engine.active_action_status();
+		}
+	}
+
+	return {
+		refreshAll,
+		tick: refreshAll,
+	};
+}

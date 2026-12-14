@@ -1,0 +1,295 @@
+const FEED_LOADERS = [
+	{ id: "transport-belt", label: "Belt (0.1/s, 1t):" },
+	{ id: "inserter", label: "Inserter (0.1/s, 1t):" },
+	{ id: "rail", label: "Rail (0.5/s, 4t):" },
+];
+
+function el(tag, className, text) {
+	const node = document.createElement(tag);
+	if (className) node.className = className;
+	if (text !== undefined) node.textContent = text;
+	return node;
+}
+
+export function buildFeedAutomationBox(rowId, decorateLabels) {
+	const box = el("div", "feed-automation");
+	box.dataset.feedAutomationRowId = rowId;
+	box.appendChild(el("div", "feed-automation-header", "Feed Automation"));
+
+	for (const loader of FEED_LOADERS) {
+		const ctrl = el("div", "feed-loader-controls");
+
+		const labelSpan = el("span", "loader-label", loader.label);
+		labelSpan.dataset.loaderLabel = loader.id;
+
+		const remBtn = el("button", null, "-");
+		remBtn.dataset.feedLoaderAction = "remove";
+		remBtn.dataset.loaderId = loader.id;
+
+		const countSpan = el("span", "loader-count", "0");
+		countSpan.dataset.loaderCountId = loader.id;
+
+		const addBtn = el("button", null, "+");
+		addBtn.dataset.feedLoaderAction = "add";
+		addBtn.dataset.loaderId = loader.id;
+
+		ctrl.append(labelSpan, remBtn, countSpan, addBtn);
+		box.appendChild(ctrl);
+	}
+
+	if (typeof decorateLabels === "function") {
+		decorateLabels(box);
+	}
+	return box;
+}
+
+export function buildNaturalResourceRow(res, setLabeledContent) {
+	const row = el("div", "item-row");
+	row.id = res.id;
+
+	const info = el("div", "name-and-quantity");
+	const nameEl = el("div", "item-name");
+	setLabeledContent(nameEl, res.name, res.iconId, "item-icon");
+
+	const footprintEl = el("div", "tile-footprint", res.tiles > 0 ? `(${res.tiles} tiles)` : "");
+	const qtyEl = el("div", "quantity", "...");
+	qtyEl.id = `${res.id}-quantity`;
+	qtyEl.dataset.itemId = res.id;
+
+	info.append(nameEl, footprintEl, qtyEl);
+	row.appendChild(info);
+
+	if (res.actionLabel) {
+		const actionBtn = el("button", "natural-action", res.actionLabel);
+		actionBtn.dataset.naturalResourceId = res.id;
+		row.appendChild(actionBtn);
+	}
+
+	return row;
+}
+
+export function buildRadarRow(setLabeledContent) {
+	const row = el("div", "item-row");
+	row.id = "radar-map-row";
+
+	const info = el("div", "name-and-quantity");
+	const nameEl = el("div", "item-name");
+	nameEl.id = "radar-item-name";
+	setLabeledContent(nameEl, "Radars (4 tiles each)", "radar", "item-icon");
+
+	const qtyEl = el("div", "quantity", "0");
+	qtyEl.id = "placed-radars-quantity";
+
+	const statusEl = el("div", "radar-scan-status", "Idle");
+	statusEl.id = "radar-scan-status";
+
+	info.append(nameEl, qtyEl, statusEl);
+
+	const controls = el("div", "quantity-with-buttons");
+	const remBtn = el("button", "remove-radar", "-");
+	remBtn.dataset.radarAction = "remove";
+	const addBtn = el("button", "add-radar", "+");
+	addBtn.dataset.radarAction = "add";
+	controls.append(remBtn, addBtn);
+
+	row.append(info, controls);
+	return row;
+}
+
+export function buildChestRow(chest, setLabeledContent) {
+	const row = el("div", "item-row");
+	row.id = chest.id;
+	row.dataset.chestRowId = chest.id;
+
+	const info = el("div", "name-and-quantity");
+	const nameEl = el("div", "item-name");
+	setLabeledContent(nameEl, chest.name, chest.id, "item-icon");
+
+	const footprintEl = el("div", "tile-footprint", "(1 tile)");
+	const placedEl = el("div", "quantity", "0");
+	placedEl.dataset.chestPlacedId = chest.id;
+
+	info.append(nameEl, footprintEl, placedEl);
+
+	const controls = el("div", "quantity-with-buttons");
+	const remBtn = el("button", "remove-chest", "-");
+	remBtn.dataset.chestAction = "remove";
+	const addBtn = el("button", "add-chest", "+");
+	addBtn.dataset.chestAction = "add";
+	controls.append(remBtn, addBtn);
+
+	row.append(info, controls);
+	return row;
+}
+
+export function buildMiningRow(item, setLabeledContent, decorateLabels) {
+	const row = el("div", "item-row");
+	row.id = item.id;
+
+	const info = el("div", "name-and-quantity");
+	const nameEl = el("div", "item-name");
+	setLabeledContent(nameEl, item.name, item.id, "item-icon");
+
+	const qtyEl = el("div", "quantity", "...");
+	qtyEl.id = `${item.id}-quantity`;
+	qtyEl.dataset.itemId = item.id;
+
+	info.append(nameEl, qtyEl);
+	row.appendChild(info);
+
+	if (item.id === "burner-mining-drill") {
+		const craftBtn = el("button", "craft", "Craft");
+		craftBtn.dataset.craftItemId = item.id;
+		row.appendChild(craftBtn);
+		return row;
+	}
+
+	const mineBtn = el("button", "craft", item.actionLabel ?? "Mine");
+	mineBtn.dataset.mineItemId = item.id;
+	row.appendChild(mineBtn);
+
+	const machineBox = el("div", "name-and-quantity");
+	const headerEl = el("div", "machine-header");
+	setLabeledContent(headerEl, "Burner Miners", "burner-mining-drill", "mini-icon");
+
+	const stepper = el("div", "quantity-with-buttons");
+	const remBtn = el("button", "remove-burner-miner", "-");
+	remBtn.dataset.removeMinerOreId = item.id;
+
+	const countEl = el("div", "quantity burner-miner-quantity", "0");
+	countEl.id = `${item.id}-burner-miners-quantity`;
+	countEl.dataset.minerCountOreId = item.id;
+
+	const addBtn = el("button", "add-burner-miner", "+");
+	addBtn.dataset.addMinerOreId = item.id;
+
+	stepper.append(remBtn, countEl, addBtn);
+
+	const fuelEl = el("div", "burner-miner-fuel", "0/0 coal");
+	fuelEl.id = `${item.id}-burner-miners-fuel`;
+	fuelEl.dataset.minerFuelOreId = item.id;
+
+	const feedBtn = el("button", "feed", "Feed");
+	feedBtn.id = `feed-${item.id}-burner-miners`;
+	feedBtn.dataset.feedOreId = item.id;
+
+	machineBox.append(headerEl, stepper, fuelEl, feedBtn);
+	row.append(machineBox, buildFeedAutomationBox(item.id, decorateLabels));
+	return row;
+}
+
+export function buildSmeltingRow(item, setLabeledContent, decorateLabels) {
+	const row = el("div", "item-row");
+	row.id = item.id;
+
+	const info = el("div", "name-and-quantity");
+	const nameEl = el("div", "item-name");
+	setLabeledContent(nameEl, item.name, item.id, "item-icon");
+
+	const qtyEl = el("div", "quantity", "...");
+	qtyEl.id = `${item.id}-quantity`;
+	qtyEl.dataset.itemId = item.id;
+
+	info.append(nameEl, qtyEl);
+	row.appendChild(info);
+
+	if (item.id === "stone-furnace") {
+		const craftBtn = el("button", "craft", "Craft");
+		craftBtn.dataset.craftItemId = item.id;
+		row.appendChild(craftBtn);
+		return row;
+	}
+
+	const furnaceBox = el("div", "name-and-quantity");
+	const headerEl = el("div", "machine-header");
+	setLabeledContent(headerEl, "Stone Furnaces", "stone-furnace", "mini-icon");
+
+	const stepper = el("div", "quantity-with-buttons");
+	const remBtn = el("button", "remove-stone-furnace", "-");
+	remBtn.dataset.removeFurnaceProductId = item.id;
+
+	const countEl = el("div", "quantity stone-furnace-quantity", "0");
+	countEl.id = `${item.id}-stone-furnaces-quantity`;
+	countEl.dataset.furnaceCountProductId = item.id;
+
+	const addBtn = el("button", "add-stone-furnace", "+");
+	addBtn.dataset.addFurnaceProductId = item.id;
+
+	stepper.append(remBtn, countEl, addBtn);
+
+	const fuelEl = el("div", "stone-furnace-fuel", "0/0 coal | 0/0 input");
+	fuelEl.id = `${item.id}-stone-furnaces-fuel`;
+	fuelEl.dataset.furnaceFuelProductId = item.id;
+
+	const feedBtn = el("button", "feed", "Feed");
+	feedBtn.id = `feed-${item.id}-stone-furnaces`;
+	feedBtn.dataset.feedFurnaceProductId = item.id;
+
+	furnaceBox.append(headerEl, stepper, fuelEl, feedBtn);
+	row.append(furnaceBox, buildFeedAutomationBox(item.id, decorateLabels));
+	return row;
+}
+
+export function buildCatalogItemRow(entry, setLabeledContent) {
+	const row = el("div", "item-row");
+	row.id = entry.id;
+
+	const info = el("div", "name-and-quantity");
+	const nameEl = el("div", "item-name");
+	setLabeledContent(nameEl, entry.name, entry.id, "item-icon");
+
+	const qtyEl = el("div", "quantity", "...");
+	qtyEl.id = `${entry.id}-quantity`;
+	qtyEl.dataset.itemId = entry.id;
+
+	info.append(nameEl, qtyEl);
+	row.appendChild(info);
+
+	if (entry.has_recipe) {
+		const craftBtn = el("button", "craft", "Craft");
+		craftBtn.dataset.craftItemId = entry.id;
+		row.appendChild(craftBtn);
+	}
+
+	return row;
+}
+
+const ROW_STORAGE_CHESTS = [
+	{ id: "wooden-chest", label: "Wooden Chest" },
+	{ id: "iron-chest", label: "Iron Chest" },
+];
+
+export function buildRowStorageChests(targetItemId, setLabeledContent) {
+	const box = el("div", "row-storage-chests");
+	box.dataset.storageTargetId = targetItemId;
+
+	for (const chest of ROW_STORAGE_CHESTS) {
+		const slot = el("div", "row-chest-slot");
+
+		const labelEl = el("span", "row-chest-label");
+		setLabeledContent(labelEl, chest.label, chest.id, "mini-icon");
+
+		const stepper = el("div", "quantity-with-buttons");
+
+		const remBtn = el("button", "remove-row-chest", "-");
+		remBtn.dataset.rowChestAction = "remove";
+		remBtn.dataset.targetItemId = targetItemId;
+		remBtn.dataset.chestId = chest.id;
+
+		const countEl = el("span", "quantity row-chest-count", "0");
+		countEl.dataset.rowChestCount = "";
+		countEl.dataset.targetItemId = targetItemId;
+		countEl.dataset.chestId = chest.id;
+
+		const addBtn = el("button", "add-row-chest", "+");
+		addBtn.dataset.rowChestAction = "add";
+		addBtn.dataset.targetItemId = targetItemId;
+		addBtn.dataset.chestId = chest.id;
+
+		stepper.append(remBtn, countEl, addBtn);
+		slot.append(labelEl, stepper);
+		box.appendChild(slot);
+	}
+
+	return box;
+}
