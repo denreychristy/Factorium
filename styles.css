@@ -1,0 +1,190 @@
+/* ============================================================================================== */
+/* Theme & Reset
+/* ============================================================================================== */
+
+:root {
+	color-scheme: dark;
+	--bg: #121417;
+	--card: #1c2026;
+	--text: #eef2f6;
+	--muted: #9aa5b4;
+	--accent: #e09f3e;
+	--accent-text: #121417;
+}
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+body {
+	margin: 0;
+	font-family: system-ui, -apple-system, sans-serif;
+	background: var(--bg);
+	color: var(--text);
+	padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+}
+
+/* ============================================================================================== */
+/* Layout & Header
+/* ============================================================================================== */
+
+.app {
+	max-width: 480px;
+	margin: 0 auto;
+	padding: 24px 16px 0;
+}
+
+.topbar h1 {
+	margin: 0 0 16px;
+	font-size: 1.5rem;
+}
+
+.natural-resources {
+	display: grid;
+	gap: 12px;
+}
+
+/* ============================================================================================== */
+/* Resource Cards
+/* ============================================================================================== */
+
+.card {
+	background: var(--card);
+	border-radius: 14px;
+	padding: 20px;
+	display: grid;
+	gap: 12px;
+}
+
+.card.collapsed {
+	padding: 12px 16px;
+}
+
+.card-header {
+	width: 100%;
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	background: transparent;
+	border: 0;
+	padding: 0;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+	touch-action: manipulation;
+	text-align: left;
+}
+
+.resource-summary {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	align-items: baseline;
+	gap: 12px;
+}
+
+.label {
+	color: var(--muted);
+	font-size: 1rem;
+	margin-right: auto;
+}
+
+.value {
+	font-size: 2rem;
+	font-variant-numeric: tabular-nums;
+}
+
+.card.collapsed .value {
+	font-size: 1.1rem;
+}
+
+.rate {
+	color: var(--muted);
+	font-size: 0.9rem;
+	font-variant-numeric: tabular-nums;
+}
+
+.chevron {
+	color: var(--muted);
+	font-size: 1rem;
+	flex-shrink: 0;
+}
+
+.card-body {
+	display: grid;
+	gap: 12px;
+}
+
+.resource-row {
+	display: flex;
+	justify-content: space-between;
+	align-items: baseline;
+}
+
+.subtext {
+	margin: 0;
+	color: var(--muted);
+	font-size: 0.9rem;
+}
+
+/* ============================================================================================== */
+/* Actions
+/* ============================================================================================== */
+
+.craft-btn {
+	position: relative;
+	overflow: hidden;
+	isolation: isolate;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	width: 100%;
+	min-height: 54px;
+	padding: 0 16px;
+	border: 0;
+	border-radius: 10px;
+	background: var(--accent);
+	color: var(--accent-text);
+	font-size: 1.1rem;
+	font-weight: 700;
+	touch-action: manipulation;
+	cursor: pointer;
+}
+
+.craft-btn.crafting {
+	--wave-back: min(calc(max(1.25 * calc(var(--craft-progress, 0%) - 20%), 0%)), 100%);
+	--wave-front: min(calc(1.25 * max(var(--craft-progress, 0%), 1%)), 100%);
+	background:
+		radial-gradient(
+			circle at 0% 0%,
+			var(--accent) 0%,
+			var(--accent) var(--wave-back),
+			transparent var(--wave-front)
+		),
+		#2a2f37;
+	color: var(--text);
+}
+
+.craft-btn-label,
+.craft-badge {
+	position: relative;
+	z-index: 1;
+}
+
+.craft-badge {
+	padding: 2px 8px;
+	border-radius: 999px;
+	background: rgba(18, 20, 23, 0.55);
+	color: var(--text);
+	font-size: 0.85rem;
+	font-variant-numeric: tabular-nums;
+}
+
+.craft-btn:active {
+	transform: scale(0.98);
+}
+
+/* ============================================================================================== */
